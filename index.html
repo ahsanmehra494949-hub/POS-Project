@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Motorcycle Spare Parts Shop Management System (POS)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-box">
+    <h1>🏍️ Motorcycle Spare Parts Shop</h1>
+    <p class="login-sub">Management System (POS)</p>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="loginUsername" placeholder="e.g. admin">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="loginPassword" placeholder="e.g. admin123">
+    </div>
+    <button class="btn btn-primary btn-block" onclick="doLogin()">Login</button>
+    <p class="login-hint">Demo users: admin/admin123, manager/manager123, cashier/cashier123</p>
+    <div id="loginError" class="login-error"></div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="appShell" class="app-shell hidden">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <span class="logo">🏍️ Spare Parts Shop</span>
+    </div>
+    <nav class="sidebar-nav" id="sidebarNav">
+      <button class="nav-btn active" data-section="pos">🧾 Point of Sale</button>
+      <button class="nav-btn" data-section="dashboard">📊 Dashboard</button>
+      <button class="nav-btn" data-section="products">📦 Products</button>
+      <button class="nav-btn" data-section="categories">🗂️ Categories</button>
+      <button class="nav-btn" data-section="brands">🏷️ Brands</button>
+      <button class="nav-btn" data-section="purchases">🛒 Purchases</button>
+      <button class="nav-btn" data-section="suppliers">🚚 Suppliers</button>
+      <button class="nav-btn" data-section="customers">👤 Customers</button>
+      <button class="nav-btn" data-section="inventory">📋 Inventory</button>
+      <button class="nav-btn" data-section="expenses">💸 Expenses</button>
+      <button class="nav-btn" data-section="salesreturn">↩️ Sales Return</button>
+      <button class="nav-btn" data-section="reports">📈 Reports</button>
+      <button class="nav-btn" data-section="users">🧑‍💼 Users</button>
+      <button class="nav-btn" data-section="settings">⚙️ Settings</button>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="btn btn-outline btn-block" onclick="doLogout()">Logout</button>
+    </div>
+  </aside>
+
+  <!-- MAIN AREA -->
+  <div class="main-area">
+    <header class="topbar">
+      <button class="hamburger" onclick="toggleSidebar()">☰</button>
+      <h2 id="sectionTitle">Point of Sale</h2>
+      <div class="topbar-right">
+        <span id="clock" class="clock"></span>
+        <span class="user-chip" id="userChip">Admin</span>
+        <button class="icon-btn" onclick="toggleTheme()" title="Toggle Dark/Light Mode">🌓</button>
+      </div>
+    </header>
+
+    <main class="content" id="content">
+
+      <!-- ===================== POS SECTION ===================== -->
+      <section id="sec-pos" class="section">
+        <div class="pos-layout">
+          <div class="pos-products">
+            <div class="pos-toolbar">
+              <input type="text" id="posSearch" placeholder="🔍 Search product name, code or scan barcode..." autofocus>
+              <select id="posCategoryFilter"><option value="">All Categories</option></select>
+            </div>
+            <div class="pos-grid" id="posGrid"></div>
+          </div>
+          <div class="pos-cart">
+            <div class="price-mode-toggle">
+              <button class="mode-btn active" data-mode="retail" onclick="setPriceMode('retail')">Retail Sale</button>
+              <button class="mode-btn" data-mode="wholesale" onclick="setPriceMode('wholesale')">Wholesale Sale</button>
+            </div>
+            <div class="form-group">
+              <label>Customer (optional)</label>
+              <select id="posCustomer">
+                <option value="">Walk-in Customer</option>
+              </select>
+            </div>
+            <div class="cart-list-wrap">
+              <table class="cart-table">
+                <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th><th></th></tr></thead>
+                <tbody id="cartBody"></tbody>
+              </table>
+              <p id="cartEmptyMsg" class="empty-msg">Cart is empty. Click a product to add.</p>
+            </div>
+            <div class="cart-summary">
+              <div class="summary-row"><span>Subtotal</span><span id="sumSubtotal">Rs 0</span></div>
+              <div class="summary-row">
+                <span>Discount</span>
+                <input type="number" id="posDiscount" value="0" min="0" oninput="renderCart()">
+              </div>
+              <div class="summary-row">
+                <span>Tax %</span>
+                <input type="number" id="posTax" value="0" min="0" oninput="renderCart()">
+              </div>
+              <div class="summary-row total-row"><span>Total</span><span id="sumTotal">Rs 0</span></div>
+              <div class="form-group">
+                <label>Payment Method</label>
+                <select id="posPayment" onchange="renderCart()">
+                  <option value="Cash">Cash</option>
+                  <option value="Card">Card</option>
+                  <option value="Easypaisa/JazzCash">Easypaisa / JazzCash</option>
+                  <option value="Credit">Credit (Due)</option>
+                </select>
+              </div>
+              <div class="summary-row">
+                <span>Paid Amount</span>
+                <input type="number" id="posPaid" value="0" min="0" oninput="renderCart()">
+              </div>
+              <div class="summary-row"><span>Due</span><span id="sumDue">Rs 0</span></div>
+            </div>
+            <div class="pos-actions">
+              <button class="btn btn-outline" onclick="clearCart()">Clear</button>
+              <button class="btn btn-primary btn-block" onclick="completeSale()">✅ Complete Sale</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== DASHBOARD ===================== -->
+      <section id="sec-dashboard" class="section hidden">
+        <div class="cards-grid" id="dashCards"></div>
+        <div class="dash-lower">
+          <div class="panel">
+            <h3>⚠️ Low Stock Alerts</h3>
+            <table class="data-table"><thead><tr><th>Product</th><th>Code</th><th>Stock</th><th>Threshold</th></tr></thead><tbody id="dashLowStock"></tbody></table>
+          </div>
+          <div class="panel">
+            <h3>🕒 Recent Sales</h3>
+            <table class="data-table"><thead><tr><th>Invoice</th><th>Customer</th><th>Type</th><th>Total</th><th>Date</th></tr></thead><tbody id="dashRecentSales"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== PRODUCTS ===================== -->
+      <section id="sec-products" class="section hidden">
+        <div class="section-toolbar">
+          <input type="text" id="productSearch" placeholder="🔍 Search products..." oninput="renderProductsTable()">
+          <button class="btn btn-primary" onclick="openProductModal()">+ Add Product</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr>
+              <th>Image</th><th>Name</th><th>Code</th><th>Barcode</th><th>Category</th><th>Brand</th><th>Model</th>
+              <th>Purchase Price</th><th>Wholesale Price</th><th>Retail Price</th><th>Stock</th><th>Status</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="productsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================== CATEGORIES ===================== -->
+      <section id="sec-categories" class="section hidden">
+        <div class="section-toolbar">
+          <h3>Categories</h3>
+          <button class="btn btn-primary" onclick="openCategoryModal()">+ Add Category</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table"><thead><tr><th>Name</th><th>Products Count</th><th>Actions</th></tr></thead><tbody id="categoriesBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- ===================== BRANDS ===================== -->
+      <section id="sec-brands" class="section hidden">
+        <div class="section-toolbar">
+          <h3>Brands</h3>
+          <button class="btn btn-primary" onclick="openBrandModal()">+ Add Brand</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table"><thead><tr><th>Name</th><th>Products Count</th><th>Actions</th></tr></thead><tbody id="brandsBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- ===================== PURCHASES ===================== -->
+      <section id="sec-purchases" class="section hidden">
+        <div class="section-toolbar">
+          <h3>Purchase Orders</h3>
+          <button class="btn btn-primary" onclick="openPurchaseModal()">+ New Purchase</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>PO No</th><th>Date</th><th>Supplier</th><th>Items</th><th>Total</th><th>Paid</th><th>Due</th><th>Actions</th></tr></thead>
+            <tbody id="purchasesBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================== SUPPLIERS ===================== -->
+      <section id="sec-suppliers" class="section hidden">
+        <div class="section-toolbar">
+          <h3>Suppliers</h3>
+          <button class="btn btn-primary" onclick="openSupplierModal()">+ Add Supplier</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table"><thead><tr><th>Name</th><th>Phone</th><th>Address</th><th>Outstanding Balance</th><th>Actions</th></tr></thead><tbody id="suppliersBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- ===================== CUSTOMERS ===================== -->
+      <section id="sec-customers" class="section hidden">
+        <div class="section-toolbar">
+          <h3>Customers</h3>
+          <button class="btn btn-primary" onclick="openCustomerModal()">+ Add Customer</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table"><thead><tr><th>Name</th><th>Phone</th><th>Address</th><th>Default Type</th><th>Due Balance</th><th>Actions</th></tr></thead><tbody id="customersBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- ===================== INVENTORY ===================== -->
+      <section id="sec-inventory" class="section hidden">
+        <div class="section-toolbar">
+          <h3>Inventory Management</h3>
+          <button class="btn btn-primary" onclick="openStockModal()">+ Stock In / Out / Adjust</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table"><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Qty</th><th>Note</th></tr></thead><tbody id="inventoryBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- ===================== EXPENSES ===================== -->
+      <section id="sec-expenses" class="section hidden">
+        <div class="section-toolbar">
+          <h3>Expenses</h3>
+          <button class="btn btn-primary" onclick="openExpenseModal()">+ Add Expense</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Actions</th></tr></thead><tbody id="expensesBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- ===================== SALES RETURN ===================== -->
+      <section id="sec-salesreturn" class="section hidden">
+        <h3>Sales Return</h3>
+        <div class="section-toolbar">
+          <input type="text" id="returnSearch" placeholder="🔍 Search invoice no or customer..." oninput="renderSalesForReturn()">
+        </div>
+        <div class="table-wrap">
+          <table class="data-table"><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Type</th><th>Total</th><th>Actions</th></tr></thead><tbody id="returnBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- ===================== REPORTS ===================== -->
+      <section id="sec-reports" class="section hidden">
+        <h3>Reports</h3>
+        <div class="report-tabs" id="reportTabs">
+          <button class="rtab active" data-r="daily">Daily Sales</button>
+          <button class="rtab" data-r="monthly">Monthly Sales</button>
+          <button class="rtab" data-r="purchase">Purchases</button>
+          <button class="rtab" data-r="profit">Profit</button>
+          <button class="rtab" data-r="expense">Expenses</button>
+          <button class="rtab" data-r="customer">Customers</button>
+          <button class="rtab" data-r="supplier">Suppliers</button>
+          <button class="rtab" data-r="stock">Stock</button>
+          <button class="rtab" data-r="lowstock">Low Stock</button>
+        </div>
+        <div class="section-toolbar">
+          <div>
+            <label>From </label><input type="date" id="reportFrom">
+            <label>To </label><input type="date" id="reportTo">
+            <button class="btn btn-outline" onclick="renderReport()">Filter</button>
+          </div>
+          <div>
+            <button class="btn btn-outline" onclick="exportReportCSV()">⬇ Export Excel (CSV)</button>
+            <button class="btn btn-outline" onclick="printReport()">🖨 Export PDF (Print)</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="reportTable"><thead id="reportHead"></thead><tbody id="reportBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- ===================== USERS ===================== -->
+      <section id="sec-users" class="section hidden">
+        <div class="section-toolbar">
+          <h3>User Management</h3>
+          <button class="btn btn-primary" onclick="openUserModal()">+ Add User</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Actions</th></tr></thead><tbody id="usersBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- ===================== SETTINGS ===================== -->
+      <section id="sec-settings" class="section hidden">
+        <h3>Settings</h3>
+        <div class="panel settings-panel">
+          <h4>Shop Info (used on receipts)</h4>
+          <div class="form-group"><label>Shop Name</label><input type="text" id="setShopName"></div>
+          <div class="form-group"><label>Address</label><input type="text" id="setShopAddress"></div>
+          <div class="form-group"><label>Phone</label><input type="text" id="setShopPhone"></div>
+          <div class="form-group"><label>Receipt Footer Note</label><input type="text" id="setShopFooter"></div>
+          <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+        </div>
+        <div class="panel settings-panel">
+          <h4>Data Backup & Restore</h4>
+          <button class="btn btn-outline" onclick="backupData()">⬇ Download Backup (JSON)</button>
+          <label class="btn btn-outline file-btn">⬆ Restore from Backup
+            <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restoreData(event)">
+          </label>
+          <button class="btn btn-danger" onclick="resetAllData()">⟲ Reset to Demo Data</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- GENERIC MODAL -->
+<div id="modalOverlay" class="modal-overlay hidden">
+  <div class="modal-box" id="modalBox"></div>
+</div>
+
+<!-- RECEIPT MODAL (thermal 80mm) -->
+<div id="receiptOverlay" class="modal-overlay hidden">
+  <div class="modal-box receipt-modal">
+    <div id="receiptPrintArea" class="receipt-80mm"></div>
+    <div class="modal-actions no-print">
+      <button class="btn btn-outline" onclick="closeReceipt()">Close</button>
+      <button class="btn btn-outline" onclick="shareWhatsapp()">📱 Share on WhatsApp</button>
+      <button class="btn btn-primary" onclick="printReceipt()">🖨 Print Receipt</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
