@@ -8,7 +8,6 @@
 </head>
 <body>
 
-<!-- LOGIN SCREEN -->
 <div id="loginScreen" class="login-screen">
   <div class="login-box">
     <h1>🏍️ Motorcycle Spare Parts Shop</h1>
@@ -27,10 +26,8 @@
   </div>
 </div>
 
-<!-- APP SHELL -->
 <div id="appShell" class="app-shell hidden">
 
-  <!-- SIDEBAR -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <span class="logo">🏍️ Spare Parts Shop</span>
@@ -56,7 +53,6 @@
     </div>
   </aside>
 
-  <!-- MAIN AREA -->
   <div class="main-area">
     <header class="topbar">
       <button class="hamburger" onclick="toggleSidebar()">☰</button>
@@ -70,7 +66,6 @@
 
     <main class="content" id="content">
 
-      <!-- ===================== POS SECTION ===================== -->
       <section id="sec-pos" class="section">
         <div class="pos-layout">
           <div class="pos-products">
@@ -132,7 +127,6 @@
         </div>
       </section>
 
-      <!-- ===================== DASHBOARD ===================== -->
       <section id="sec-dashboard" class="section hidden">
         <div class="cards-grid" id="dashCards"></div>
         <div class="dash-lower">
@@ -147,7 +141,6 @@
         </div>
       </section>
 
-      <!-- ===================== PRODUCTS ===================== -->
       <section id="sec-products" class="section hidden">
         <div class="section-toolbar">
           <input type="text" id="productSearch" placeholder="🔍 Search products..." oninput="renderProductsTable()">
@@ -164,7 +157,6 @@
         </div>
       </section>
 
-      <!-- ===================== CATEGORIES ===================== -->
       <section id="sec-categories" class="section hidden">
         <div class="section-toolbar">
           <h3>Categories</h3>
@@ -175,7 +167,6 @@
         </div>
       </section>
 
-      <!-- ===================== BRANDS ===================== -->
       <section id="sec-brands" class="section hidden">
         <div class="section-toolbar">
           <h3>Brands</h3>
@@ -186,7 +177,6 @@
         </div>
       </section>
 
-      <!-- ===================== PURCHASES ===================== -->
       <section id="sec-purchases" class="section hidden">
         <div class="section-toolbar">
           <h3>Purchase Orders</h3>
@@ -200,7 +190,6 @@
         </div>
       </section>
 
-      <!-- ===================== SUPPLIERS ===================== -->
       <section id="sec-suppliers" class="section hidden">
         <div class="section-toolbar">
           <h3>Suppliers</h3>
@@ -211,7 +200,6 @@
         </div>
       </section>
 
-      <!-- ===================== CUSTOMERS ===================== -->
       <section id="sec-customers" class="section hidden">
         <div class="section-toolbar">
           <h3>Customers</h3>
@@ -222,7 +210,6 @@
         </div>
       </section>
 
-      <!-- ===================== INVENTORY ===================== -->
       <section id="sec-inventory" class="section hidden">
         <div class="section-toolbar">
           <h3>Inventory Management</h3>
@@ -233,7 +220,6 @@
         </div>
       </section>
 
-      <!-- ===================== EXPENSES ===================== -->
       <section id="sec-expenses" class="section hidden">
         <div class="section-toolbar">
           <h3>Expenses</h3>
@@ -244,7 +230,6 @@
         </div>
       </section>
 
-      <!-- ===================== SALES RETURN ===================== -->
       <section id="sec-salesreturn" class="section hidden">
         <h3>Sales Return</h3>
         <div class="section-toolbar">
@@ -255,7 +240,6 @@
         </div>
       </section>
 
-      <!-- ===================== REPORTS ===================== -->
       <section id="sec-reports" class="section hidden">
         <h3>Reports</h3>
         <div class="report-tabs" id="reportTabs">
@@ -285,7 +269,6 @@
         </div>
       </section>
 
-      <!-- ===================== USERS ===================== -->
       <section id="sec-users" class="section hidden">
         <div class="section-toolbar">
           <h3>User Management</h3>
@@ -296,7 +279,6 @@
         </div>
       </section>
 
-      <!-- ===================== SETTINGS ===================== -->
       <section id="sec-settings" class="section hidden">
         <h3>Settings</h3>
         <div class="panel settings-panel">
@@ -321,12 +303,10 @@
   </div>
 </div>
 
-<!-- GENERIC MODAL -->
 <div id="modalOverlay" class="modal-overlay hidden">
   <div class="modal-box" id="modalBox"></div>
 </div>
 
-<!-- RECEIPT MODAL (thermal 80mm) -->
 <div id="receiptOverlay" class="modal-overlay hidden">
   <div class="modal-box receipt-modal">
     <div id="receiptPrintArea" class="receipt-80mm"></div>
