@@ -1,18 +1,12 @@
-/* =========================================================================
-   Motorcycle Spare Parts Shop Management System (POS)
-   Plain HTML / CSS / JavaScript. Data is stored in the browser's
-   localStorage. No frameworks, no charts - simple and functional.
-   ========================================================================= */
-
 const DB_KEY = "speedyPartsDB";
 let DB = null;
 let currentUser = null;
 let cart = [];
+let backupRange = "daily";
 let priceMode = "retail";
 let lastSale = null;
 let currentReport = "daily";
 
-/* ------------------------- Utilities ------------------------- */
 function uid(prefix){
   return (prefix||"id") + "_" + Date.now().toString(36) + Math.floor(Math.random()*1000);
 }
@@ -37,7 +31,6 @@ function save(){
   localStorage.setItem(DB_KEY, JSON.stringify(DB));
 }
 
-/* ------------------------- Seed Demo Data ------------------------- */
 function seedDemoData(){
   const categories = ["Engine Parts","Brake Parts","Clutch Parts","Chain & Sprocket","Electrical Parts",
     "Cables","Tires & Tubes","Body Parts","Lights & Indicators","Engine Oil & Lubricants","Accessories"]
@@ -104,7 +97,6 @@ function seedDemoData(){
     counters: {invoice: 1000, po: 500}
   };
 
-  // seed one demo purchase
   const p1 = products[0], p2 = products[3];
   const poNo = "PO-" + (DB.counters.po++);
   DB.purchases.push({
@@ -118,7 +110,6 @@ function seedDemoData(){
   });
   suppliers[0].outstandingBalance = DB.purchases[0].due;
 
-  // seed two demo sales
   const s1items = [{productId:p1.id, name:p1.name, qty:2, price:p1.retailPrice, total:2*p1.retailPrice}];
   const s1total = s1items.reduce((a,i)=>a+i.total,0);
   DB.sales.push({
@@ -143,61 +134,33 @@ function seedDemoData(){
 function loadDB(){
   const raw = localStorage.getItem(DB_KEY);
   if(raw){
-    try{ DB = JSON.parse(raw); return; }catch(e){ /* fallthrough to reseed */ }
+    try{ DB = JSON.parse(raw); return; }catch(e){  }
   }
   seedDemoData();
 }
 
-/* ------------------------- Auth ------------------------- */
-function doLogin(){
-  const u = document.getElementById("loginUsername").value.trim();
-  const p = document.getElementById("loginPassword").value;
-  const user = DB.users.find(x => x.username.toLowerCase() === u.toLowerCase() && x.password === p);
-  const err = document.getElementById("loginError");
-  if(!user){
-    err.textContent = "Invalid username or password.";
-    return;
-  }
-  err.textContent = "";
-  currentUser = user;
-  sessionStorage.setItem("speedyPartsSession", JSON.stringify(user));
-  document.getElementById("loginScreen").classList.add("hidden");
-  document.getElementById("appShell").classList.remove("hidden");
-  document.getElementById("userChip").textContent = user.name + " (" + user.role + ")";
-  applyRolePermissions();
-  boot();
-}
-function doLogout(){
-  sessionStorage.removeItem("speedyPartsSession");
-  currentUser = null;
-  document.getElementById("appShell").classList.add("hidden");
-  document.getElementById("loginScreen").classList.remove("hidden");
-  document.getElementById("loginUsername").value = "";
-  document.getElementById("loginPassword").value = "";
-}
-function applyRolePermissions(){
-  const role = currentUser.role;
-  const hideForCashier = ["dashboard","purchases","suppliers","expenses","reports","users","settings"];
-  const hideForManager = ["users"];
-  document.querySelectorAll(".nav-btn").forEach(btn=>{
-    const s = btn.dataset.section;
-    btn.classList.remove("hidden");
-    if(role === "Cashier" && hideForCashier.includes(s)) btn.classList.add("hidden");
-    if(role === "Manager" && hideForManager.includes(s)) btn.classList.add("hidden");
-  });
+function startSession(){
+  currentUser = (DB.users && DB.users.find(u => u.role === "Admin")) || {name:"Admin", role:"Admin"};
+  document.getElementById("userChip").textContent = currentUser.name + " (" + currentUser.role + ")";
 }
 
-/* ------------------------- Navigation ------------------------- */
 function goSection(section){
   document.querySelectorAll(".section").forEach(s=>s.classList.add("hidden"));
   document.getElementById("sec-"+section).classList.remove("hidden");
-  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.remove("active"));
-  const btn = document.querySelector('.nav-btn[data-section="'+section+'"]');
-  if(btn) btn.classList.add("active");
+
+  document.querySelectorAll(".nav-btn, .nav-sub").forEach(b=>b.classList.remove("active"));
+  document.querySelectorAll(".nav-group").forEach(g=>g.classList.remove("open"));
+  const btn = document.querySelector('[data-section="'+section+'"]');
+  if(btn){
+    btn.classList.add("active");
+    const group = btn.closest(".nav-group");
+    if(group) group.classList.add("open");
+  }
+
   const titles = {pos:"Point of Sale", dashboard:"Dashboard", products:"Product Management",
     categories:"Categories", brands:"Brands", purchases:"Purchase Management", suppliers:"Supplier Management",
     customers:"Customer Management", inventory:"Inventory Management", expenses:"Expense Management",
-    salesreturn:"Sales Return", reports:"Reports", users:"User Management", settings:"Settings"};
+    salesreturn:"Sales Return", reports:"Reports", users:"User Management", backup:"Backup & Restore", settings:"Settings"};
   document.getElementById("sectionTitle").textContent = titles[section] || section;
 
   if(section === "pos") renderPOS();
@@ -213,6 +176,7 @@ function goSection(section){
   if(section === "salesreturn") renderSalesForReturn();
   if(section === "reports") renderReport();
   if(section === "users") renderUsersTable();
+  if(section === "backup") renderBackupCards();
   if(section === "settings") loadSettingsForm();
 
   if(window.innerWidth <= 1000) document.getElementById("sidebar").classList.remove("show");
@@ -221,8 +185,12 @@ function toggleSidebar(){
   document.getElementById("sidebar").classList.toggle("show");
   document.getElementById("sidebar").classList.toggle("collapsed");
 }
+function toggleNavGroup(groupEl){
+  const wasOpen = groupEl.classList.contains("open");
+  document.querySelectorAll(".nav-group").forEach(g=>g.classList.remove("open"));
+  if(!wasOpen) groupEl.classList.add("open");
+}
 
-/* ------------------------- Generic Modal ------------------------- */
 function openModal(html){
   document.getElementById("modalBox").innerHTML = html;
   document.getElementById("modalOverlay").classList.remove("hidden");
@@ -232,7 +200,6 @@ function closeModal(){
   document.getElementById("modalBox").innerHTML = "";
 }
 
-/* ------------------------- Dropdown option builders ------------------------- */
 function categoryOptions(selected){
   return DB.categories.map(c => `<option value="${c.id}" ${c.id===selected?"selected":""}>${c.name}</option>`).join("");
 }
@@ -254,9 +221,6 @@ function supplierName(id){ const s = DB.suppliers.find(x=>x.id===id); return s ?
 function customerName(id){ const c = DB.customers.find(x=>x.id===id); return c ? c.name : "Walk-in"; }
 function productById(id){ return DB.products.find(p=>p.id===id); }
 
-/* =========================================================================
-   PRODUCTS
-   ========================================================================= */
 function openProductModal(id){
   const p = id ? productById(id) : null;
   openModal(`
@@ -349,17 +313,14 @@ function renderProductsTable(){
       <td>${p.stock <= p.lowStockThreshold ? `<span class="badge badge-red">${p.stock}</span>` : p.stock}</td>
       <td>${p.status==="Active"?`<span class="badge badge-green">Active</span>`:`<span class="badge badge-gray">Inactive</span>`}</td>
       <td>
-        <button class="tbtn" title="Edit" onclick="openProductModal('${p.id}')">✏️</button>
-        <button class="tbtn" title="Delete" onclick="deleteProduct('${p.id}')">🗑️</button>
+        <button class="tbtn" title="Edit" onclick="openProductModal('${p.id}')">✏️ Edit</button>
+        <button class="tbtn" title="Delete" onclick="deleteProduct('${p.id}')">🗑️ Delete</button>
       </td>
     </tr>
   `).join("");
   body.innerHTML = rows || `<tr><td colspan="13" style="text-align:center;color:var(--text-muted)">No products found.</td></tr>`;
 }
 
-/* =========================================================================
-   CATEGORIES
-   ========================================================================= */
 function openCategoryModal(id){
   const c = id ? DB.categories.find(x=>x.id===id) : null;
   openModal(`
@@ -390,16 +351,13 @@ function renderCategoriesTable(){
       <td>${c.name}</td>
       <td>${DB.products.filter(p=>p.category===c.id).length}</td>
       <td>
-        <button class="tbtn" onclick="openCategoryModal('${c.id}')">✏️</button>
-        <button class="tbtn" onclick="deleteCategory('${c.id}')">🗑️</button>
+        <button class="tbtn" onclick="openCategoryModal('${c.id}')">✏️ Edit</button>
+        <button class="tbtn" onclick="deleteCategory('${c.id}')">🗑️ Delete</button>
       </td>
     </tr>
   `).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--text-muted)">No categories.</td></tr>`;
 }
 
-/* =========================================================================
-   BRANDS
-   ========================================================================= */
 function openBrandModal(id){
   const b = id ? DB.brands.find(x=>x.id===id) : null;
   openModal(`
@@ -430,21 +388,18 @@ function renderBrandsTable(){
       <td>${b.name}</td>
       <td>${DB.products.filter(p=>p.brand===b.id).length}</td>
       <td>
-        <button class="tbtn" onclick="openBrandModal('${b.id}')">✏️</button>
-        <button class="tbtn" onclick="deleteBrand('${b.id}')">🗑️</button>
+        <button class="tbtn" onclick="openBrandModal('${b.id}')">✏️ Edit</button>
+        <button class="tbtn" onclick="deleteBrand('${b.id}')">🗑️ Delete</button>
       </td>
     </tr>
   `).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--text-muted)">No brands.</td></tr>`;
 }
 
-/* =========================================================================
-   POINT OF SALE
-   ========================================================================= */
 function renderPOS(){
-  // populate category filter
+
   const catSel = document.getElementById("posCategoryFilter");
   catSel.innerHTML = `<option value="">All Categories</option>` + categoryOptions(null);
-  // populate customer list
+
   const cusSel = document.getElementById("posCustomer");
   cusSel.innerHTML = `<option value="">Walk-in Customer</option>` +
     DB.customers.filter(c=>!c.locked).map(c=>`<option value="${c.id}">${c.name} (${c.type})</option>`).join("");
@@ -480,7 +435,7 @@ function renderPOSGrid(){
 function setPriceMode(mode){
   priceMode = mode;
   document.querySelectorAll(".mode-btn").forEach(b=>b.classList.toggle("active", b.dataset.mode===mode));
-  // update prices of items already in cart
+
   cart.forEach(item=>{
     const p = productById(item.productId);
     if(p) item.price = mode==="wholesale" ? p.wholesalePrice : p.retailPrice;
@@ -537,7 +492,7 @@ function renderCart(){
       <td><input type="number" min="1" value="${i.qty}" onchange="changeQty(${idx}, this.value)"></td>
       <td>${money(i.price)}</td>
       <td>${money(i.qty*i.price)}</td>
-      <td><button class="tbtn" onclick="removeFromCart(${idx})">✖</button></td>
+      <td><button class="tbtn" onclick="removeFromCart(${idx})" title="Remove">✖ Remove</button></td>
     </tr>
   `).join("");
   const t = cartTotals();
@@ -580,14 +535,12 @@ function completeSale(){
     total: t.total, payment, paid, due, cashier: currentUser.name
   };
 
-  // deduct stock + log
   cart.forEach(i=>{
     const p = productById(i.productId);
     p.stock -= i.qty;
     DB.stockLog.push({id:uid("stk"), date: todayStr(), productId:p.id, productName:p.name, type:"Sale", qty:-i.qty, note:"Sale "+sale.invoiceNo});
   });
 
-  // update customer due balance if applicable
   if(customerId && due > 0){
     const c = DB.customers.find(x=>x.id===customerId);
     if(c) c.dueBalance = (c.dueBalance||0) + due;
@@ -602,7 +555,6 @@ function completeSale(){
   showToast("Sale completed: " + sale.invoiceNo);
 }
 
-/* ------------------------- Receipt (80mm thermal) ------------------------- */
 function buildReceiptHTML(sale){
   const s = DB.settings;
   const itemsRows = sale.items.map(i => `
@@ -656,9 +608,6 @@ function shareWhatsapp(){
   window.open(url, "_blank");
 }
 
-/* =========================================================================
-   PURCHASES
-   ========================================================================= */
 let purchaseTempItems = [];
 function openPurchaseModal(){
   purchaseTempItems = [];
@@ -700,7 +649,7 @@ function removePurchaseItem(idx){
 function renderPurchaseTempItems(){
   document.getElementById("pu_items_body").innerHTML = purchaseTempItems.map((i,idx)=>`
     <tr><td>${i.name}</td><td>${i.qty}</td><td>${money(i.cost)}</td><td>${money(i.total)}</td>
-    <td><button class="tbtn" onclick="removePurchaseItem(${idx})">✖</button></td></tr>
+    <td><button class="tbtn" onclick="removePurchaseItem(${idx})" title="Remove">✖ Remove</button></td></tr>
   `).join("");
 }
 function savePurchase(){
@@ -713,14 +662,14 @@ function savePurchase(){
     id: uid("pur"), poNo: "PO-" + (DB.counters.po++), date: todayStr(),
     supplier: supplierId, items: purchaseTempItems, total, paid, due
   };
-  // update stock
+
   purchaseTempItems.forEach(i=>{
     const p = productById(i.productId);
     p.stock += i.qty;
     p.purchasePrice = i.cost;
     DB.stockLog.push({id:uid("stk"), date: todayStr(), productId:p.id, productName:p.name, type:"Purchase", qty:i.qty, note:"Purchase "+purchase.poNo});
   });
-  // update supplier balance
+
   const sup = DB.suppliers.find(s=>s.id===supplierId);
   if(sup) sup.outstandingBalance = (sup.outstandingBalance||0) + due;
 
@@ -737,7 +686,7 @@ function renderPurchasesTable(){
       <td>${p.poNo}</td><td>${p.date}</td><td>${supplierName(p.supplier)}</td>
       <td>${p.items.length} item(s)</td><td>${money(p.total)}</td><td>${money(p.paid)}</td>
       <td>${p.due>0?`<span class="badge badge-red">${money(p.due)}</span>`:`<span class="badge badge-green">Paid</span>`}</td>
-      <td><button class="tbtn" onclick='viewPurchase("${p.id}")'>👁️</button></td>
+      <td><button class="tbtn" onclick='viewPurchase("${p.id}")' title="View">👁️ View</button></td>
     </tr>
   `).join("") || `<tr><td colspan="8" style="text-align:center;color:var(--text-muted)">No purchases yet.</td></tr>`;
 }
@@ -753,9 +702,6 @@ function viewPurchase(id){
   `);
 }
 
-/* =========================================================================
-   SUPPLIERS
-   ========================================================================= */
 function openSupplierModal(id){
   const s = id ? DB.suppliers.find(x=>x.id===id) : null;
   openModal(`
@@ -820,18 +766,15 @@ function renderSuppliersTable(){
       <td>${s.name}</td><td>${s.phone}</td><td>${s.address}</td>
       <td>${s.outstandingBalance>0?`<span class="badge badge-red">${money(s.outstandingBalance)}</span>`:`<span class="badge badge-green">Clear</span>`}</td>
       <td>
-        <button class="tbtn" title="Payment History" onclick="viewSupplierHistory('${s.id}')">📒</button>
-        <button class="tbtn" onclick="openSupplierModal('${s.id}')">✏️</button>
-        <button class="tbtn" onclick="paySupplier('${s.id}')">💵</button>
-        <button class="tbtn" onclick="deleteSupplier('${s.id}')">🗑️</button>
+        <button class="tbtn" title="Payment History" onclick="viewSupplierHistory('${s.id}')">📒 History</button>
+        <button class="tbtn" onclick="openSupplierModal('${s.id}')">✏️ Edit</button>
+        <button class="tbtn" onclick="paySupplier('${s.id}')" title="Pay">💵 Pay</button>
+        <button class="tbtn" onclick="deleteSupplier('${s.id}')">🗑️ Delete</button>
       </td>
     </tr>
   `).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">No suppliers.</td></tr>`;
 }
 
-/* =========================================================================
-   CUSTOMERS
-   ========================================================================= */
 function openCustomerModal(id){
   const c = id ? DB.customers.find(x=>x.id===id) : null;
   openModal(`
@@ -897,18 +840,15 @@ function renderCustomersTable(){
       <td>${c.name}</td><td>${c.phone}</td><td>${c.address}</td><td>${c.type}</td>
       <td>${c.dueBalance>0?`<span class="badge badge-red">${money(c.dueBalance)}</span>`:`<span class="badge badge-green">Clear</span>`}</td>
       <td>
-        <button class="tbtn" title="Ledger" onclick="viewLedger('${c.id}')">📒</button>
-        <button class="tbtn" onclick="openCustomerModal('${c.id}')">✏️</button>
-        <button class="tbtn" onclick="payCustomer('${c.id}')">💵</button>
-        <button class="tbtn" onclick="deleteCustomer('${c.id}')">🗑️</button>
+        <button class="tbtn" title="Ledger" onclick="viewLedger('${c.id}')">📒 Ledger</button>
+        <button class="tbtn" onclick="openCustomerModal('${c.id}')">✏️ Edit</button>
+        <button class="tbtn" onclick="payCustomer('${c.id}')" title="Pay">💵 Pay</button>
+        <button class="tbtn" onclick="deleteCustomer('${c.id}')">🗑️ Delete</button>
       </td>
     </tr>
   `).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No customers.</td></tr>`;
 }
 
-/* =========================================================================
-   INVENTORY
-   ========================================================================= */
 function openStockModal(){
   openModal(`
     <h3>Stock In / Out / Adjustment / Transfer</h3>
@@ -952,9 +892,6 @@ function renderInventoryTable(){
   `).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">No stock movements yet.</td></tr>`;
 }
 
-/* =========================================================================
-   EXPENSES
-   ========================================================================= */
 function openExpenseModal(id){
   const e = id ? DB.expenses.find(x=>x.id===id) : null;
   openModal(`
@@ -996,16 +933,13 @@ function renderExpensesTable(){
     <tr>
       <td>${e.date}</td><td>${e.category}</td><td>${e.description||"-"}</td><td>${money(e.amount)}</td>
       <td>
-        <button class="tbtn" onclick="openExpenseModal('${e.id}')">✏️</button>
-        <button class="tbtn" onclick="deleteExpense('${e.id}')">🗑️</button>
+        <button class="tbtn" onclick="openExpenseModal('${e.id}')">✏️ Edit</button>
+        <button class="tbtn" onclick="deleteExpense('${e.id}')">🗑️ Delete</button>
       </td>
     </tr>
   `).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">No expenses recorded.</td></tr>`;
 }
 
-/* =========================================================================
-   SALES RETURN
-   ========================================================================= */
 function renderSalesForReturn(){
   const search = (document.getElementById("returnSearch")?.value || "").toLowerCase();
   const body = document.getElementById("returnBody");
@@ -1053,7 +987,7 @@ function processReturn(saleId){
   });
   const totalReturned = items.reduce((a,i)=>a+i.total,0);
   DB.returns.push({id: uid("ret"), saleId:s.id, invoiceNo:s.invoiceNo, date: todayStr(), items, totalReturned});
-  // reduce customer due if applicable
+
   if(s.customer){
     const c = DB.customers.find(x=>x.id===s.customer);
     if(c) c.dueBalance = Math.max(0, (c.dueBalance||0) - totalReturned);
@@ -1064,9 +998,6 @@ function processReturn(saleId){
   showToast("Return processed: " + money(totalReturned));
 }
 
-/* =========================================================================
-   DASHBOARD
-   ========================================================================= */
 function renderDashboard(){
   const today = todayStr();
   const totalSales = DB.sales.reduce((a,s)=>a+s.total,0);
@@ -1074,7 +1005,7 @@ function renderDashboard(){
   const totalPurchases = DB.purchases.reduce((a,p)=>a+p.total,0);
   const todayPurchases = DB.purchases.filter(p=>p.date===today).reduce((a,p)=>a+p.total,0);
   const totalExpenses = DB.expenses.reduce((a,e)=>a+e.amount,0);
-  // profit = sales revenue - cost of goods sold (using purchase price) - expenses
+
   let cogs = 0;
   DB.sales.forEach(s=> s.items.forEach(i=>{
     const p = productById(i.productId);
@@ -1105,9 +1036,6 @@ function renderDashboard(){
   `).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">No sales yet.</td></tr>`;
 }
 
-/* =========================================================================
-   REPORTS
-   ========================================================================= */
 function inRange(dateStr, from, to){
   if(from && dateStr < from) return false;
   if(to && dateStr > to) return false;
@@ -1211,9 +1139,6 @@ function printReport(){
   setTimeout(()=>w.print(), 300);
 }
 
-/* =========================================================================
-   USERS
-   ========================================================================= */
 function openUserModal(id){
   const u = id ? DB.users.find(x=>x.id===id) : null;
   openModal(`
@@ -1258,16 +1183,13 @@ function renderUsersTable(){
     <tr>
       <td>${u.name}</td><td>${u.username}</td><td>${u.role}</td>
       <td>
-        <button class="tbtn" onclick="openUserModal('${u.id}')">✏️</button>
-        <button class="tbtn" onclick="deleteUser('${u.id}')">🗑️</button>
+        <button class="tbtn" onclick="openUserModal('${u.id}')">✏️ Edit</button>
+        <button class="tbtn" onclick="deleteUser('${u.id}')">🗑️ Delete</button>
       </td>
     </tr>
   `).join("");
 }
 
-/* =========================================================================
-   SETTINGS
-   ========================================================================= */
 function loadSettingsForm(){
   const s = DB.settings;
   document.getElementById("setShopName").value = s.shopName;
@@ -1283,12 +1205,39 @@ function saveSettings(){
   save();
   showToast("Settings saved.");
 }
-function backupData(){
+function backupData(range){
+  range = range || backupRange || "manual";
   const blob = new Blob([JSON.stringify(DB, null, 2)], {type:"application/json"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "speedyparts_backup_" + todayStr() + ".json";
+  a.download = "speedyparts_backup_" + range + "_" + todayStr() + ".json";
   a.click();
+  DB.settings.backupLog = DB.settings.backupLog || {};
+  DB.settings.backupLog[range] = nowStr();
+  save();
+  showToast("Backup downloaded (" + range + ").");
+  if(!document.getElementById("sec-backup").classList.contains("hidden")) renderBackupCards();
+}
+function selectBackupRange(range){
+  backupRange = range;
+  renderBackupCards();
+}
+function renderBackupCards(){
+  const items = [
+    {key:"daily", icon:"🗓️", label:"Daily Backup", desc:"Back up your shop data every day."},
+    {key:"weekly", icon:"📆", label:"Weekly Backup", desc:"Full backup once a week."},
+    {key:"monthly", icon:"🗃️", label:"Monthly Backup", desc:"Archived on the 1st of every month."},
+    {key:"yearly", icon:"📁", label:"Yearly Backup", desc:"Year-end archive for records."}
+  ];
+  const log = (DB.settings.backupLog) || {};
+  document.getElementById("backupCards").innerHTML = items.map(i => `
+    <div class="backup-card ${i.key===backupRange ? "selected" : ""}" onclick="selectBackupRange('${i.key}')">
+      <div class="backup-card-left">
+        <span class="backup-ic">${i.icon}</span>
+        <div><h4>${i.label}</h4><small>${i.desc}</small><br><small class="text-muted">Last backup: ${log[i.key] || "Never"}</small></div>
+      </div>
+      <button class="btn btn-sm btn-outline" onclick="event.stopPropagation(); backupData('${i.key}')">⬇️ Download</button>
+    </div>`).join("");
 }
 function restoreData(evt){
   const file = evt.target.files[0];
@@ -1315,9 +1264,6 @@ function resetAllData(){
   goSection("dashboard");
 }
 
-/* =========================================================================
-   THEME + CLOCK + BOOT
-   ========================================================================= */
 function toggleTheme(){
   document.body.classList.toggle("dark");
   DB.settings.theme = document.body.classList.contains("dark") ? "dark" : "light";
@@ -1333,32 +1279,30 @@ function boot(){
   setInterval(tickClock, 1000);
 }
 
-/* Nav button clicks */
 document.addEventListener("DOMContentLoaded", function(){
   loadDB();
   if(DB.settings.theme === "dark") document.body.classList.add("dark");
 
-  document.querySelectorAll(".nav-btn").forEach(btn=>{
+  document.querySelectorAll(".nav-btn[data-section]").forEach(btn=>{
     btn.addEventListener("click", ()=> goSection(btn.dataset.section));
   });
+
+  document.querySelectorAll(".nav-group > .nav-btn.has-drop").forEach(btn=>{
+    btn.addEventListener("click", ()=> toggleNavGroup(btn.closest(".nav-group")));
+  });
+
+  document.querySelectorAll(".nav-sub[data-section]").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      if(btn.dataset.range) backupRange = btn.dataset.range;
+      goSection(btn.dataset.section);
+    });
+  });
+
   document.getElementById("posPayment").addEventListener("change", function(){
     document.getElementById("posPaid").dataset.userEdited = "";
     renderCart();
   });
 
-  // auto-login if session exists
-  const sess = sessionStorage.getItem("speedyPartsSession");
-  if(sess){
-    try{
-      currentUser = JSON.parse(sess);
-      document.getElementById("loginScreen").classList.add("hidden");
-      document.getElementById("appShell").classList.remove("hidden");
-      document.getElementById("userChip").textContent = currentUser.name + " (" + currentUser.role + ")";
-      applyRolePermissions();
-      boot();
-    }catch(e){ /* ignore, show login */ }
-  }
-
-  // allow Enter key on login
-  document.getElementById("loginPassword").addEventListener("keyup", e=>{ if(e.key==="Enter") doLogin(); });
+  startSession();
+  boot();
 });
